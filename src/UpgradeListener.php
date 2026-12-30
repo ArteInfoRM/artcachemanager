@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace ArtCacheManager;
 
+use PrestaShop\PrestaShop\Core\Addon\Module\ModuleManagerBuilder;
 use PrestaShopBundle\Event\ModuleManagementEvent;
 
 if (!defined('_PS_VERSION_')) {
@@ -22,7 +23,7 @@ final class UpgradeListener
     {
         try {
             $name = $event->getModule()->get('name');
-            if ($name !== 'artcachemanager' && \Module::isEnabled('artcachemanager')) {
+            if ($name !== 'artcachemanager' && ModuleManagerBuilder::getInstance()->build()->isEnabled('artcachemanager')) {
                 $manager = \Module::getInstanceByName('artcachemanager');
                 if ($manager instanceof \Artcachemanager && method_exists($manager, 'refreshUpgrade')) {
                     $manager->refreshUpgrade($name);

@@ -11,6 +11,7 @@
  *
  * @version   1.1.0
  */
+
 use ArtCacheManager\ModuleFiles;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -22,10 +23,10 @@ require_once __DIR__ . '/src/ModuleFiles.php';
 
 class Artcachemanager extends Module
 {
-    const CFG_MODULE_REFRESH = 'ARTCM_MODULE_REFRESH';
+    public const CFG_MODULE_REFRESH = 'ARTCM_MODULE_REFRESH';
 
-    const CFG_OPCACHE_WITH_PS = 'ARTCM_OPCACHE_WITH_PS';
-    const CFG_MEMCACHED_WITH_PS = 'ARTCM_MEMCACHED_WITH_PS';
+    public const CFG_OPCACHE_WITH_PS = 'ARTCM_OPCACHE_WITH_PS';
+    public const CFG_MEMCACHED_WITH_PS = 'ARTCM_MEMCACHED_WITH_PS';
 
     private static $refreshes = [];
 
@@ -128,7 +129,17 @@ class Artcachemanager extends Module
             $ok = false;
         }
         if (!empty($this->context->employee->id) && isset($this->context->cookie) && PHP_SAPI !== 'cli') {
-            $this->context->cookie->artcm_last_upgrade = $name . '|' . (int) $ok;
+            $this->rememberRefresh($name, $ok);
+        }
+    }
+
+    private function rememberRefresh(string $name, bool $ok): void
+    {
+        try {
+            $this->context->cookie->__set('artcm_last_upgrade', $name . ':' . (int) $ok);
+        } catch (Throwable $error) {
+            // An optional notification must never interrupt a module upgrade.
+            return;
         }
     }
 
@@ -258,7 +269,7 @@ class Artcachemanager extends Module
         $versions = $this->installedVersions();
         $selected = '';
         $values = [];
-        $last = explode('|', (string) $this->context->cookie->artcm_last_upgrade);
+        $last = explode(':', (string) $this->context->cookie->__get('artcm_last_upgrade'));
         $request = Request::createFromGlobals();
         $post = $request->request->all();
         $action = $this->submittedAction($request, $post);
@@ -267,7 +278,7 @@ class Artcachemanager extends Module
             $messages[] = ['type' => 'info', 'text' => $last[1] === '1'
                 ? $this->l('The last upgrade requested a module refresh. Check the selected module versions.')
                 : $this->l('The last automatic refresh was unavailable or incomplete. Check the selected module versions.')];
-            unset($this->context->cookie->artcm_last_upgrade);
+            $this->context->cookie->__unset('artcm_last_upgrade');
         }
 
         if ($action === 'artcm_check' || $action === 'artcm_refresh') {

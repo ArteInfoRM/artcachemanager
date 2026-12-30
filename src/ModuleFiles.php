@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace ArtCacheManager;
 
+use PrestaShop\PrestaShop\Core\Addon\Module\ModuleManagerBuilder;
+
 if (!defined('_PS_VERSION_')) {
     exit;
 }
@@ -159,7 +161,7 @@ final class ModuleFiles
             }
         }
         try {
-            if (\Module::isEnabled($name)) {
+            if (ModuleManagerBuilder::getInstance()->build()->isEnabled($name)) {
                 $module = \Module::getInstanceByName($name);
                 if ($module instanceof \Module && $module->name === $name) {
                     $values['runtime'] = self::version($module->version);
