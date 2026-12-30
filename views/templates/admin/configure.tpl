@@ -6,7 +6,7 @@
  * @author    Tecnoacquisti.com <helpdesk@tecnoacquisti.com>
  * @copyright 2009-2026 Tecnoacquisti.com
  * @license   https://opensource.org/licenses/AFL-3.0 Academic Free License (AFL) v. 3.0
- * @version   1.0.5
+ * @version   1.1.0
  *}
 
 
@@ -16,6 +16,59 @@
     {$msg.text|escape:'html':'UTF-8'}
 </div>
 {/foreach}
+
+<div class="panel artcm-section">
+    <div class="panel-heading">
+        <i class="icon-refresh"></i>
+        {l s='Module update check' mod='artcachemanager'}
+    </div>
+    <div class="panel-body">
+        <p>{l s='After a native update, select the module and check its versions. Refresh only that module if PHP still loads the old code.' mod='artcachemanager'}</p>
+        <form method="post">
+            <input type="hidden" name="artcm_token" value="{$artcm_token|escape:'html':'UTF-8'}">
+            <div class="form-group">
+                <label for="artcm_module">{l s='Installed module' mod='artcachemanager'}</label>
+                <select class="form-control" id="artcm_module" name="artcm_module" required>
+                    <option value="">{l s='Select a module' mod='artcachemanager'}</option>
+                    {foreach from=$artcm_modules item=technicalName}
+                        <option value="{$technicalName|escape:'html':'UTF-8'}"{if $artcm_selected === $technicalName} selected{/if}>{$technicalName|escape:'html':'UTF-8'}</option>
+                    {/foreach}
+                </select>
+            </div>
+            <button type="submit" name="artcm_check"{if $artcm_recheck} data-artcm-recheck="1"{/if} class="btn btn-primary">
+                {l s='Check versions' mod='artcachemanager'}
+            </button>
+            <button type="submit" name="artcm_refresh" class="btn btn-default">
+                {l s='Refresh OPcache for this module' mod='artcachemanager'}
+            </button>
+        </form>
+        {if $artcm_versions}
+            <table class="table">
+                <caption>{$artcm_selected|escape:'html':'UTF-8'}</caption>
+                <tbody>
+                    <tr>
+                        <th scope="row">{l s='PHP file on disk' mod='artcachemanager'}</th>
+                        <td>{$artcm_versions.disk|default:'?'|escape:'html':'UTF-8'}</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">{l s='Running PHP version of the module' mod='artcachemanager'}</th>
+                        <td>{$artcm_versions.runtime|default:'?'|escape:'html':'UTF-8'}</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">{l s='Database' mod='artcachemanager'}</th>
+                        <td>{$artcm_versions.database|default:'?'|escape:'html':'UTF-8'}</td>
+                    </tr>
+                    {foreach from=$artcm_versions.xml key=xmlFile item=xmlVersion}
+                        <tr>
+                            <th scope="row">{$xmlFile|escape:'html':'UTF-8'}</th>
+                            <td>{$xmlVersion|default:'?'|escape:'html':'UTF-8'}</td>
+                        </tr>
+                    {/foreach}
+                </tbody>
+            </table>
+        {/if}
+    </div>
+</div>
 
 <div class="row artcm-section">
 
@@ -56,8 +109,14 @@
                 {if !$artcm_opcache.validate_timestamps}
                 <div class="alert alert-info" style="font-size:12px;padding:8px 12px;">
                     <strong>{l s='opcache.validate_timestamps = 0' mod='artcachemanager'}</strong> -
-                    {l s='PHP will NOT auto-detect file changes. Use the Clear button after every deploy.' mod='artcachemanager'}
+                    {l s='Automatic file checks are disabled. Refresh changed modules after deployment.' mod='artcachemanager'}
                 </div>
+                {/if}
+
+                {if $artcm_opcache.validate_timestamps && $artcm_opcache.revalidate_freq > 0}
+                    <p class="alert alert-info">
+                        {l s='PHP may reuse old code between timestamp checks. For frequent updates, ask your host about setting opcache.revalidate_freq to 0.' mod='artcachemanager'}
+                    </p>
                 {/if}
 
                 {* Restart warning *}
@@ -139,11 +198,12 @@
             {/if}{* available *}
             </div>
 
-            {if $artcm_opcache.available && $artcm_opcache.enabled}
+            {if $artcm_opcache.available && $artcm_opcache.enabled && $artcm_opcache.can_clear}
             <div class="panel-footer">
-                <form method="post" action="{$artcm_form_action|escape:'html':'UTF-8'}">
+                <form method="post">
+                    <input type="hidden" name="artcm_token" value="{$artcm_token|escape:'html':'UTF-8'}">
                     <button type="submit" name="artcm_clear_opcache" class="btn btn-danger"
-                            onclick="return confirm('{l s='Clear OPcache now?' mod='artcachemanager' js=1}');">
+                            onclick="return confirm('{l s='Reset OPcache for all sites sharing this instance?' mod='artcachemanager' js=1}');">
                         <i class="icon-trash"></i>
                         {l s='Clear OPcache' mod='artcachemanager'}
                     </button>
@@ -151,14 +211,15 @@
             </div>
             {elseif !$artcm_opcache.available && $artcm_opcache.reason == 'disable_functions' && $artcm_opcache.can_clear}
             <div class="panel-footer">
-                <form method="post" action="{$artcm_form_action|escape:'html':'UTF-8'}">
+                <form method="post">
+                    <input type="hidden" name="artcm_token" value="{$artcm_token|escape:'html':'UTF-8'}">
                     <button type="submit" name="artcm_clear_opcache" class="btn btn-warning"
-                            onclick="return confirm('{l s='Clear OPcache now? On shared hosting this resets the cache for the entire server, not just this site.' mod='artcachemanager' js=1}');">
+                            onclick="return confirm('{l s='Reset OPcache for all sites sharing this instance?' mod='artcachemanager' js=1}');">
                         <i class="icon-trash"></i>
                         {l s='Clear OPcache (blind)' mod='artcachemanager'}
                     </button>
                     <p class="help-block artcm-note" style="margin-top:6px;">
-                        {l s='Statistics unavailable (disable_functions), but opcache_reset() is accessible. On shared hosting this affects all sites on the server.' mod='artcachemanager'}
+                        {l s='Statistics are unavailable. A reset affects every site sharing this OPcache instance.' mod='artcachemanager'}
                     </p>
                 </form>
             </div>
@@ -266,7 +327,8 @@
 
             {if $artcm_memcached.active && !isset($artcm_memcached.stats.error)}
             <div class="panel-footer">
-                <form method="post" action="{$artcm_form_action|escape:'html':'UTF-8'}">
+                <form method="post">
+                    <input type="hidden" name="artcm_token" value="{$artcm_token|escape:'html':'UTF-8'}">
                     <button type="submit" name="artcm_clear_memcached" class="btn btn-danger"
                             onclick="return confirm('{l s='Flush all Memcached data now?' mod='artcachemanager' js=1}');">
                         <i class="icon-trash"></i>
@@ -283,13 +345,24 @@
 <div class="panel artcm-section">
     <div class="panel-heading">
         <i class="icon-cog"></i>
-        {l s='Configuration - auto-clear on PrestaShop cache flush' mod='artcachemanager'}
+        {l s='Automatic cache maintenance' mod='artcachemanager'}
     </div>
     <div class="panel-body">
         <p style="color:#555;margin-bottom:16px;">
-            {l s='When PrestaShop clears its own cache (Performance page or programmatic flush), also clear:' mod='artcachemanager'}
+            {l s='Select the cache actions that should run automatically.' mod='artcachemanager'}
         </p>
-        <form method="post" action="{$artcm_form_action|escape:'html':'UTF-8'}">
+        <form method="post">
+            <input type="hidden" name="artcm_token" value="{$artcm_token|escape:'html':'UTF-8'}">
+
+            <div class="form-group">
+                <label class="control-label">
+                    <input type="checkbox" name="artcm_module_refresh" value="1"{if $artcm_cfg_module_refresh} checked{/if}>
+                    {l s='Refresh only the updated module in OPcache during native upgrades' mod='artcachemanager'}
+                </label>
+                <p class="help-block artcm-note">
+                    {l s='Already loaded classes stay in memory until the next request. Verify the versions after the update.' mod='artcachemanager'}
+                </p>
+            </div>
 
             <div class="form-group">
                 <label class="control-label" style="font-weight:600;">
@@ -301,7 +374,7 @@
                     {l s='Clear OPcache when PrestaShop clears its cache' mod='artcachemanager'}
                 </label>
                 <p class="help-block artcm-note">
-                    {l s='Recommended when opcache.validate_timestamps = 0 (production vhost). Hooks: actionClearCache, actionAdminPerformanceSave.' mod='artcachemanager'}
+                    {l s='A full reset affects all sites sharing this OPcache instance. Leave this off for selective updates.' mod='artcachemanager'}
                 </p>
             </div>
 

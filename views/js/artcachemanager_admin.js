@@ -15,15 +15,19 @@
      * with dynamic values are rejected by the PS marketplace validator),
      * so they are stored in data-pct and applied here at runtime.
      */
-    function applyProgressBars() {
+    function initializePanel() {
         document.querySelectorAll('.artcm-progress-bar[data-pct]').forEach(function (el) {
             el.style.width = parseFloat(el.getAttribute('data-pct')) + '%';
         });
+        const check = document.querySelector('button[name="artcm_check"][data-artcm-recheck="1"]');
+        if (check) {
+            check.click();
+        }
     }
 
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', applyProgressBars);
+        document.addEventListener('DOMContentLoaded', initializePanel);
     } else {
-        applyProgressBars();
+        initializePanel();
     }
 }());

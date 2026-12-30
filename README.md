@@ -3,24 +3,32 @@
 > PrestaShop module — monitor and clear **OPcache** and **Memcached** directly from the back-office.
 > **Designed for VPS and dedicated servers.** On shared hosting both caches are typically inaccessible or shared across all tenants — see the [Shared hosting considerations](#shared-hosting-considerations) section below.
 
-![PrestaShop](https://img.shields.io/badge/PrestaShop-1.7%20→%209.1-blue)
+![PrestaShop](https://img.shields.io/badge/PrestaShop-1.7.8%20%2F%208.x%20%2F%209.x-blue)
 ![PHP](https://img.shields.io/badge/PHP-7.4%20→%208.5-777bb4)
 ![License](https://img.shields.io/badge/license-AFL%203.0-green)
-![Version](https://img.shields.io/badge/version-1.0.5-informational)
+![Version](https://img.shields.io/badge/version-1.1.0-informational)
 
 ---
 
 ## Overview
 
-Art Cache Manager gives store operators a single admin page to:
+Art Cache Manager by Tecnoacquisti.com® helps store operators manage PHP and application caches.
 
 - **See** the real-time state of OPcache and Memcached without SSH access
 - **Clear** each cache independently with a single click
 - **Automate** cache clearing whenever PrestaShop flushes its own cache
 
-It is particularly useful on production servers where `opcache.validate_timestamps = 0` is set in the vhost (the recommended setting for performance), because PHP will never auto-detect file changes — a manual OPcache reset after every deploy becomes mandatory.
+## Checking an update
 
----
+For shops that frequently upload modules from the back office, consider enabling `opcache.validate_timestamps=1` with `opcache.revalidate_freq=0` in the web PHP configuration. PHP then checks timestamps on each request. This adds filesystem work and cannot reload classes already declared in the current request. The module leaves PHP settings unchanged.
+
+1. Back up files and the database. Use the native PrestaShop module manager to upgrade one module.
+2. Open **Art Cache Manager** and choose **Check versions**. When available, the last detected target is preselected for the employee. A refresh request alone says nothing about migration success.
+3. Compare the main file, loaded module and database versions. The panel also reads available default and back-office language XML metadata. A question mark indicates missing or unverifiable data, including dynamic version expressions and disabled modules with no runtime version.
+4. If PHP still loads the old version, choose **Refresh OPcache for this module**. The browser requests another check after a successful refresh. With JavaScript disabled, click **Check versions** again.
+5. If the database and files disagree, stop and inspect the package, upgrade scripts and logs. Verify completed migrations before retrying. Never force the database version to match the files. Matching labels cannot prove migration success.
+
+The module uses the current PHP cache instance. CLI checks do not refresh PHP-FPM. Other nodes, removed files, overrides outside the module and preloaded classes may need separate deployment steps.
 
 ## Features
 
@@ -46,16 +54,14 @@ It is particularly useful on production servers where `opcache.validate_timestam
 
 ### Configuration
 
-- **Clear OPcache with PS cache** — automatically resets OPcache whenever PrestaShop clears its cache or module lifecycle events run
-- **Flush Memcached with PS cache** — same trigger set; disabled in the UI when Memcached is not active
-
----
+- **Selective refresh** is enabled on installation and added during upgrade. It targets the updated module only.
+- **Full OPcache reset** and **Memcached flush** are separate options, off on new installs. Upgrading preserves existing choices. Leave both off when other sites share these caches.
 
 ## Compatibility
 
 | Dimension | Range |
 |---|---|
-| PrestaShop | 1.7.0 → 9.1 |
+| PrestaShop | PrestaShop 1.7.8 / 8.x / 9.x |
 | PHP | 7.4 → 8.5 |
 | Memcached ext | `memcached` ≥ 3.x and legacy `memcache` |
 | DB | MariaDB / MySQL (standard PS requirement) |
@@ -72,33 +78,9 @@ It is particularly useful on production servers where `opcache.validate_timestam
 
 ## Shared hosting considerations
 
-> **This module is designed for VPS and dedicated servers** where the operator has full control over the PHP and system configuration. On shared hosting both OPcache and Memcached are typically inaccessible or shared among all tenants, making monitoring and selective clearing impractical or potentially disruptive.
+A full OPcache reset affects all sites sharing the instance. Memcached flushes affect all clients using the same daemon. Confirm isolation with your host before enabling either operation.
 
-### OPcache on shared hosting
-
-Shared hosting providers often add `opcache_get_status` to `disable_functions` in `php.ini` as a security measure: the function exposes the list of cached files for **all** vhosts on the server, not just your own.
-
-| Function | Blocked by default on shared hosting | Effect on this module |
-|---|---|---|
-| `opcache_get_status` | Often yes | Statistics panel unavailable |
-| `opcache_reset` | Usually no | Clear button still works |
-
-When `opcache_get_status` is blocked but `opcache_reset` is available, the module shows a **"Clear OPcache (blind)"** button with an amber warning. Use it with awareness: `opcache_reset()` resets the compiled-script cache for the **entire server**, not just your site — it temporarily impacts all other sites hosted on the same machine.
-
-> **On a VPS or dedicated server:** remove `opcache_get_status` from `disable_functions` for the domain's PHP-FPM pool to enable full statistics. On shared hosting managed by a third party, leave the restriction in place and use the blind-clear button only when necessary.
-
-### Memcached on shared hosting
-
-Memcached requires a separate system daemon (`memcached`) that must be installed and started at OS level. On shared hosting this daemon is almost always absent or not accessible to individual tenants.
-
-If a Memcached daemon were accessible on a shared server, calling `flush()` would empty the **entire Memcached instance**, clearing cached data for all other sites sharing the same daemon — the same server-wide impact described above for `opcache_reset()`.
-
-| Scenario | OPcache monitoring | OPcache clear | Memcached monitoring | Memcached flush |
-|---|---|---|---|---|
-| VPS / dedicated | ✅ full stats | ✅ this server only | ✅ full stats | ✅ your daemon only |
-| Shared hosting | ❌ disable_functions | ⚠️ entire server | ❌ daemon absent | ⚠️ entire shared daemon |
-
----
+Selective invalidation requires access to `opcache_invalidate`. Statistics depend on `opcache_get_status`. PHP settings such as `disable_functions` or `opcache.restrict_api` may limit them independently. A missing statistics panel does not necessarily prevent selective refresh.
 
 ## Installation
 
@@ -126,43 +108,12 @@ This module reads `parameters.php` directly — the same source PrestaShop's Sym
 
 ---
 
-## Auto-clear hook behaviour
+## Upgrade events
 
-When the **auto-clear** options are enabled, the module listens to:
-
-| Hook | Fired by |
-|---|---|
-| `actionClearCache` | Programmatic cache clears in PS 1.7.7+ |
-| `actionAdminPerformanceSave` | Saving the Performance admin page |
-| `actionModuleInstallAfter` | A module has just been installed |
-| `actionModuleUpgradeAfter` | A module has just been upgraded |
-| `actionModuleUninstallAfter` | A module has just been uninstalled |
-
-These hooks call `opcache_reset()` and/or `Cache::getInstance()->flush()` depending on which options are active.
-
----
-
-## File structure
-
-```
-artcachemanager/
-├── artcachemanager.php              Main module class
-├── config.xml                       Module metadata
-├── translations/
-│   ├── en.php                       English legacy translations
-│   └── it.php                       Italian legacy translations
-├── upgrade/
-│   └── upgrade-1.0.5.php            Hook registration for existing installs
-├── views/
-│   └── templates/
-│       └── admin/
-│           └── configure.tpl        Admin configuration page (Smarty)
-├── CHANGELOG.md
-├── LICENSE
-└── README.md
-```
-
----
+- Where available, `actionBeforeUpgradeModule` refreshes files before native migrations. The Symfony listener in `config/services.yml` handles `module.upgrade` as a fallback, including on PrestaShop 1.7.8. A late event only helps subsequent loads.
+- Integrations can also dispatch `actionModuleUpgradeAfter`. The module skips its own upgrade and processes each target once per request. Direct file copies may bypass all events.
+- `src/ModuleFiles.php` invalidates existing PHP, INC and PHTML files under the selected module. It skips symbolic links and reports incomplete scans, including those exceeding 30,000 entries or depth 40.
+- Existing full-cache preferences apply when PrestaShop dispatches cache, performance, install or uninstall hooks. The module suppresses automatic full OPcache resets after detecting another module upgrade in the same request.
 
 ## License
 

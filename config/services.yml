@@ -1,0 +1,6 @@
+services:
+  artcachemanager.upgrade_listener:
+    class: ArtCacheManager\UpgradeListener
+    file: '%kernel.project_dir%/modules/artcachemanager/src/UpgradeListener.php'
+    tags:
+      - { name: kernel.event_listener, event: module.upgrade, method: onUpgrade, priority: 50 }

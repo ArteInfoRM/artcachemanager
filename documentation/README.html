@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>artcachemanager - README</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --text: #1f2933;
+            --muted: #5f6b7a;
+            --border: #d8dee6;
+            --panel: #f6f8fa;
+            --accent: #0b7285;
+        }
+        body {
+            margin: 0;
+            background: #fff;
+            color: var(--text);
+            font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+        }
+        main {
+            max-width: 1040px;
+            margin: 0 auto;
+            padding: 32px 24px 56px;
+        }
+        h1, h2, h3, h4 {
+            line-height: 1.25;
+            margin: 1.8em 0 .6em;
+        }
+        h1 {
+            margin-top: 0;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border);
+            font-size: 2rem;
+        }
+        h2 {
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border);
+            font-size: 1.45rem;
+        }
+        h3 {
+            font-size: 1.18rem;
+        }
+        p {
+            margin: .7em 0;
+        }
+        a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+        a:hover {
+            text-decoration: underline;
+        }
+        blockquote {
+            margin: 1em 0;
+            padding: .7em 1em;
+            color: var(--muted);
+            border-left: 4px solid var(--border);
+            background: var(--panel);
+        }
+        code {
+            padding: .15em .35em;
+            border-radius: 4px;
+            background: var(--panel);
+            font-family: Consolas, Monaco, "Courier New", monospace;
+            font-size: .92em;
+        }
+        pre {
+            overflow: auto;
+            padding: 14px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--panel);
+        }
+        pre code {
+            padding: 0;
+            background: transparent;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1em 0;
+        }
+        th, td {
+            padding: 8px 10px;
+            border: 1px solid var(--border);
+            vertical-align: top;
+        }
+        th {
+            background: var(--panel);
+            text-align: left;
+        }
+        ul, ol {
+            padding-left: 1.5em;
+        }
+        hr {
+            border: 0;
+            border-top: 1px solid var(--border);
+            margin: 2em 0;
+        }
+        .generated-note {
+            margin-bottom: 24px;
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--panel);
+            color: var(--muted);
+            font-size: .92em;
+        }
+    </style>
+</head>
+<body>
+<main>
+    <div class="generated-note">Generated from the Markdown source included with the module.</div>
+<h1>Art Cache Manager</h1>
+<blockquote>PrestaShop module — monitor and clear <strong>OPcache</strong> and <strong>Memcached</strong> directly from the back-office. <strong>Designed for VPS and dedicated servers.</strong> On shared hosting both caches are typically inaccessible or shared across all tenants — see the <a href="#shared-hosting-considerations">Shared hosting considerations</a> section below.</blockquote>
+<p><img alt="PrestaShop" src="https://img.shields.io/badge/PrestaShop-1.7.8%20%2F%208.x%20%2F%209.x-blue"> <img alt="PHP" src="https://img.shields.io/badge/PHP-7.4%20→%208.5-777bb4"> <img alt="License" src="https://img.shields.io/badge/license-AFL%203.0-green"> <img alt="Version" src="https://img.shields.io/badge/version-1.1.0-informational"></p>
+<hr>
+<h2>Overview</h2>
+<p>Art Cache Manager by Tecnoacquisti.com® helps store operators manage PHP and application caches.</p>
+<ul>
+<li><strong>See</strong> the real-time state of OPcache and Memcached without SSH access</li>
+<li><strong>Clear</strong> each cache independently with a single click</li>
+<li><strong>Automate</strong> cache clearing whenever PrestaShop flushes its own cache</li>
+</ul>
+<h2>Checking an update</h2>
+<p>For shops that frequently upload modules from the back office, consider enabling <code>opcache.validate_timestamps=1</code> with <code>opcache.revalidate_freq=0</code> in the web PHP configuration. PHP then checks timestamps on each request. This adds filesystem work and cannot reload classes already declared in the current request. The module leaves PHP settings unchanged.</p>
+<ol>
+<li>Back up files and the database. Use the native PrestaShop module manager to upgrade one module.</li>
+<li>Open <strong>Art Cache Manager</strong> and choose <strong>Check versions</strong>. When available, the last detected target is preselected for the employee. A refresh request alone says nothing about migration success.</li>
+<li>Compare the main file, loaded module and database versions. The panel also reads available default and back-office language XML metadata. A question mark indicates missing or unverifiable data, including dynamic version expressions and disabled modules with no runtime version.</li>
+<li>If PHP still loads the old version, choose <strong>Refresh OPcache for this module</strong>. The browser requests another check after a successful refresh. With JavaScript disabled, click <strong>Check versions</strong> again.</li>
+<li>If the database and files disagree, stop and inspect the package, upgrade scripts and logs. Verify completed migrations before retrying. Never force the database version to match the files. Matching labels cannot prove migration success.</li>
+</ol>
+<p>The module uses the current PHP cache instance. CLI checks do not refresh PHP-FPM. Other nodes, removed files, overrides outside the module and preloaded classes may need separate deployment steps.</p>
+<h2>Features</h2>
+<h3>OPcache panel</h3>
+<table><thead><tr><th>Metric</th><th>Detail</th></tr></thead><tbody><tr><td>Status</td><td>Enabled / disabled, PHP version</td></tr><tr><td>Memory</td><td>Used / free / wasted with colour-coded progress bar</td></tr><tr><td>Hit rate</td><td>Colour-coded progress bar (green ≥ 80 %, amber ≥ 50 %, red &lt; 50 %)</td></tr><tr><td>Counters</td><td>Cached scripts, max cached keys, hits, misses</td></tr><tr><td>INI snapshot</td><td><code>memory_consumption</code>, <code>max_accelerated_files</code>, <code>revalidate_freq</code></td></tr><tr><td>Notices</td><td><code>validate_timestamps = 0</code> warning, restart pending/in-progress banner</td></tr></tbody></table>
+<h3>Memcached / Memcache panel</h3>
+<table><thead><tr><th>Metric</th><th>Detail</th></tr></thead><tbody><tr><td>Status</td><td>Active / inactive with reason (PS cache disabled, wrong adapter, …)</td></tr><tr><td>Adapter</td><td><code>CacheMemcached</code> (PHP <code>memcached</code> ext) or <code>CacheMemcache</code> (PHP <code>memcache</code> ext)</td></tr><tr><td>Global stats</td><td>Hit rate bar, items, memory used, evictions</td></tr><tr><td>Per-server</td><td>Version, uptime, items, memory used / max, connections (multi-server setups)</td></tr></tbody></table>
+<h3>Configuration</h3>
+<ul>
+<li><strong>Selective refresh</strong> is enabled on installation and added during upgrade. It targets the updated module only.</li>
+<li><strong>Full OPcache reset</strong> and <strong>Memcached flush</strong> are separate options, off on new installs. Upgrading preserves existing choices. Leave both off when other sites share these caches.</li>
+</ul>
+<h2>Compatibility</h2>
+<table><thead><tr><th>Dimension</th><th>Range</th></tr></thead><tbody><tr><td>PrestaShop</td><td>PrestaShop 1.7.8 / 8.x / 9.x</td></tr><tr><td>PHP</td><td>7.4 → 8.5</td></tr><tr><td>Memcached ext</td><td><code>memcached</code> ≥ 3.x and legacy <code>memcache</code></td></tr><tr><td>DB</td><td>MariaDB / MySQL (standard PS requirement)</td></tr></tbody></table>
+<hr>
+<h2>Requirements</h2>
+<ul>
+<li>PHP extension <strong><code>opcache</code></strong> (optional — OPcache panel is hidden if absent)</li>
+<li>PHP extension <strong><code>memcached</code></strong> or <strong><code>memcache</code></strong> (optional — Memcached panel requires it)</li>
+<li>PrestaShop external cache set to <strong>Memcached</strong> or <strong>Memcache</strong> in <em>Advanced Parameters → Performance</em> for the Memcached panel to be active</li>
+</ul>
+<hr>
+<h2>Shared hosting considerations</h2>
+<p>A full OPcache reset affects all sites sharing the instance. Memcached flushes affect all clients using the same daemon. Confirm isolation with your host before enabling either operation.</p>
+<p>Selective invalidation requires access to <code>opcache_invalidate</code>. Statistics depend on <code>opcache_get_status</code>. PHP settings such as <code>disable_functions</code> or <code>opcache.restrict_api</code> may limit them independently. A missing statistics panel does not necessarily prevent selective refresh.</p>
+<h2>Installation</h2>
+<h3>From the back-office</h3>
+<ol>
+<li>Zip the <code>artcachemanager/</code> directory</li>
+<li>Go to <strong>Modules → Module Manager → Upload a module</strong></li>
+<li>Upload the zip and click <strong>Install</strong></li>
+</ol>
+<h3>Via CLI (recommended for dev environments)</h3>
+<pre><code>php bin/console prestashop:module install artcachemanager</code></pre>
+<hr>
+<h2>How cache state is read</h2>
+<p>PrestaShop stores the cache on/off switch and the active adapter in <code>app/config/parameters.php</code> (keys <code>ps_cache_enable</code> and <code>ps_caching</code>). This file is written by <code>PhpParameters::saveConfiguration()</code> when the operator saves the <em>Performance</em> page. <strong>The <code>ps_configuration</code> database table is never updated</strong> at runtime for these settings.</p>
+<p>This module reads <code>parameters.php</code> directly — the same source PrestaShop&#039;s Symfony kernel uses at boot time — so it always reflects the true current state, regardless of multi-shop context (the cache setting is global and applies to all shops identically).</p>
+<hr>
+<h2>Upgrade events</h2>
+<ul>
+<li>Where available, <code>actionBeforeUpgradeModule</code> refreshes files before native migrations. The Symfony listener in <code>config/services.yml</code> handles <code>module.upgrade</code> as a fallback, including on PrestaShop 1.7.8. A late event only helps subsequent loads.</li>
+<li>Integrations can also dispatch <code>actionModuleUpgradeAfter</code>. The module skips its own upgrade and processes each target once per request. Direct file copies may bypass all events.</li>
+<li><code>src/ModuleFiles.php</code> invalidates existing PHP, INC and PHTML files under the selected module. It skips symbolic links and reports incomplete scans, including those exceeding 30,000 entries or depth 40.</li>
+<li>Existing full-cache preferences apply when PrestaShop dispatches cache, performance, install or uninstall hooks. The module suppresses automatic full OPcache resets after detecting another module upgrade in the same request.</li>
+</ul>
+<h2>License</h2>
+<p><a href="LICENSE">Academic Free License 3.0</a> — © 2009-2026 Tecnoacquisti.com</p>
+<hr>
+<h2>Support</h2>
+<p><a href="https://www.tecnoacquisti.com">https://www.tecnoacquisti.com</a> · helpdesk@tecnoacquisti.com</p>
+
+</main>
+</body>
+</html>

@@ -37,3 +37,7 @@
 .editorconfig   export-ignore
 CHANGELOG.md    export-ignore
 config*.xml     export-ignore
+
+/dist export-ignore
+/tests export-ignore
+/sbom.cdx.json export-ignore

@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>artcachemanager - Changelog</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --text: #1f2933;
+            --muted: #5f6b7a;
+            --border: #d8dee6;
+            --panel: #f6f8fa;
+            --accent: #0b7285;
+        }
+        body {
+            margin: 0;
+            background: #fff;
+            color: var(--text);
+            font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+        }
+        main {
+            max-width: 1040px;
+            margin: 0 auto;
+            padding: 32px 24px 56px;
+        }
+        h1, h2, h3, h4 {
+            line-height: 1.25;
+            margin: 1.8em 0 .6em;
+        }
+        h1 {
+            margin-top: 0;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border);
+            font-size: 2rem;
+        }
+        h2 {
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border);
+            font-size: 1.45rem;
+        }
+        h3 {
+            font-size: 1.18rem;
+        }
+        p {
+            margin: .7em 0;
+        }
+        a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+        a:hover {
+            text-decoration: underline;
+        }
+        blockquote {
+            margin: 1em 0;
+            padding: .7em 1em;
+            color: var(--muted);
+            border-left: 4px solid var(--border);
+            background: var(--panel);
+        }
+        code {
+            padding: .15em .35em;
+            border-radius: 4px;
+            background: var(--panel);
+            font-family: Consolas, Monaco, "Courier New", monospace;
+            font-size: .92em;
+        }
+        pre {
+            overflow: auto;
+            padding: 14px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--panel);
+        }
+        pre code {
+            padding: 0;
+            background: transparent;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1em 0;
+        }
+        th, td {
+            padding: 8px 10px;
+            border: 1px solid var(--border);
+            vertical-align: top;
+        }
+        th {
+            background: var(--panel);
+            text-align: left;
+        }
+        ul, ol {
+            padding-left: 1.5em;
+        }
+        hr {
+            border: 0;
+            border-top: 1px solid var(--border);
+            margin: 2em 0;
+        }
+        .generated-note {
+            margin-bottom: 24px;
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--panel);
+            color: var(--muted);
+            font-size: .92em;
+        }
+    </style>
+</head>
+<body>
+<main>
+    <div class="generated-note">Generated from the Markdown source included with the module.</div>
+<h1>Changelog</h1>
+<p>All notable changes to <strong>Art Cache Manager</strong> will be documented in this file.</p>
+<p>The format follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>. This project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semantic Versioning</a>.</p>
+<hr>
+<h2>[1.1.0] - 2026-12-30</h2>
+<p>PrestaShop 1.7.8 / 8.x / 9.x</p>
+<h3>Added</h3>
+<ul>
+<li>Selective OPcache invalidation during native module upgrades with a Symfony event fallback.</li>
+<li>Back-office checks for module versions on disk, at runtime, in the database and in XML metadata.</li>
+<li>A manual module refresh followed by a separate check in the browser.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>Require an authorized back-office POST with a valid token for cache actions and configuration changes.</li>
+<li>Preserve full-cache preferences and explain shared-cache effects in the English and Italian panels.</li>
+</ul>
+<h2>[1.0.5] — 2026-06-06</h2>
+<h3>Added</h3>
+<ul>
+<li>Auto-clear now also runs after module install, upgrade, and uninstall events through <code>actionModuleInstallAfter</code>, <code>actionModuleUpgradeAfter</code>, and <code>actionModuleUninstallAfter</code></li>
+<li>Upgrade script <code>upgrade/upgrade-1.0.5.php</code> registers the new module lifecycle hooks for existing installations</li>
+<li>Italian legacy translation file with all strings aligned to the English translation keys</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>Module metadata bumped to version <code>1.0.5</code></li>
+<li>Source headers and legacy guard files aligned to the current module version and PrestaShop coding style</li>
+</ul>
+<hr>
+<h2>[1.0.4] — 2026-04-01</h2>
+<h3>Added</h3>
+<ul>
+<li>OPcache detection now distinguishes three failure modes: extension not loaded, <code>opcache.restrict_api</code> blocking web-path access (shows the actual path value), and <code>opcache_get_status</code> blocked via <code>disable_functions</code></li>
+<li><strong>&quot;Clear OPcache (blind)&quot;</strong> button (amber) shown when <code>opcache_get_status</code> is blocked by <code>disable_functions</code> but <code>opcache_reset()</code> is still accessible — typical on shared hosting; confirmation dialog warns that the reset affects the entire server</li>
+<li>README: new <em>Shared hosting considerations</em> section documenting OPcache and Memcached behaviour on shared vs. VPS/dedicated servers, with summary table; module scope clarified as VPS/dedicated only</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>Shared hosting notice added to the <code>disable_functions</code> warning message in the admin panel</li>
+</ul>
+<hr>
+<h2>[1.0.0] — 2026-04-01</h2>
+<h3>Added</h3>
+<h4>OPcache</h4>
+<ul>
+<li>Display OPcache enabled/disabled status with the active PHP version</li>
+<li>Memory usage bar (used / free / wasted) with colour-coded thresholds</li>
+<li>Hit-rate bar with colour-coded thresholds (green ≥ 80 %, amber ≥ 50 %, red &lt; 50 %)</li>
+<li>Counters: cached scripts, max cached keys, hits, misses</li>
+<li><code>ini</code> snapshot: <code>opcache.memory_consumption</code>, <code>opcache.max_accelerated_files</code>, <code>opcache.revalidate_freq</code></li>
+<li>Prominent notice when <code>opcache.validate_timestamps = 0</code> is detected (production vhost scenario), reminding operators to clear manually after every deploy</li>
+<li>Warning banner when a restart is pending or in progress</li>
+<li><strong>Clear OPcache</strong> button (calls <code>opcache_reset()</code>) with confirmation dialog</li>
+</ul>
+<h4>Memcached / Memcache</h4>
+<ul>
+<li>Reads cache state from <code>app/config/parameters.php</code> (<code>ps_cache_enable</code> / <code>ps_caching</code>), the authoritative source written by the PrestaShop Performance admin page — not from <code>ps_configuration</code>, which is never updated at runtime</li>
+<li>Supports both the modern PHP <code>Memcached</code> extension (<code>CacheMemcached</code>) and the legacy <code>Memcache</code> extension (<code>CacheMemcache</code>)</li>
+<li>Displays global stats: hit rate bar, items in cache, memory used, evictions</li>
+<li>Per-server breakdown (version, uptime, items, memory used / max, active connections) when more than one server is configured</li>
+<li>Reads server list from <code>ps_memcached_servers</code> table (PS 1.7+)</li>
+<li><strong>Flush Memcached</strong> button with confirmation dialog; uses <code>Cache::getInstance()-&gt;flush()</code> with direct-extension fallback</li>
+</ul>
+<h4>Configuration</h4>
+<ul>
+<li>Checkbox: <em>Clear OPcache when PrestaShop clears its cache</em> — hooks <code>actionClearCache</code> and <code>actionAdminPerformanceSave</code></li>
+<li>Checkbox: <em>Flush Memcached when PrestaShop clears its cache</em> — same hooks; option is disabled in the UI when Memcached is not active</li>
+<li>Settings persisted via <code>Configuration</code> (<code>ARTCM_OPCACHE_WITH_PS</code>, <code>ARTCM_MEMCACHED_WITH_PS</code>)</li>
+</ul>
+<h3>Technical notes</h3>
+<ul>
+<li>Compatible with PrestaShop <strong>1.7.0 → 9.1</strong> and PHP <strong>7.4 → 8.5</strong></li>
+<li>Bootstrap 3 / 4 / 5 safe (uses only shared panel / grid / alert classes)</li>
+<li><code>Db::getValue()</code> usage: the method internally appends <code>LIMIT 1</code> to the query before execution; passing <code>LIMIT 1</code> in the SQL string as well results in it being added twice, causing a SQL error</li>
+<li>Cache state detection: <code>app/config/parameters.php</code> is a Symfony boot requirement and is always present; no fallback to <code>ps_configuration</code> is needed or desirable (stale data risk)</li>
+</ul>
+
+</main>
+</body>
+</html>

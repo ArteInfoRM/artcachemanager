@@ -7,6 +7,19 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ---
 
+## [1.1.0] - 2026-12-30
+
+PrestaShop 1.7.8 / 8.x / 9.x
+
+### Added
+- Selective OPcache invalidation during native module upgrades with a Symfony event fallback.
+- Back-office checks for module versions on disk, at runtime, in the database and in XML metadata.
+- A manual module refresh followed by a separate check in the browser.
+
+### Changed
+- Require an authorized back-office POST with a valid token for cache actions and configuration changes.
+- Preserve full-cache preferences and explain shared-cache effects in the English and Italian panels.
+
 ## [1.0.5] — 2026-06-06
 
 ### Added

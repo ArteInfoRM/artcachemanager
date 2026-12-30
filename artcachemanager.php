@@ -9,22 +9,31 @@
  * @copyright 2009-2026 Tecnoacquisti.com
  * @license   https://opensource.org/licenses/AFL-3.0 Academic Free License (AFL) v. 3.0
  *
- * @version   1.0.5
+ * @version   1.1.0
  */
+use ArtCacheManager\ModuleFiles;
+use Symfony\Component\HttpFoundation\Request;
+
 if (!defined('_PS_VERSION_')) {
     exit;
 }
 
+require_once __DIR__ . '/src/ModuleFiles.php';
+
 class Artcachemanager extends Module
 {
+    const CFG_MODULE_REFRESH = 'ARTCM_MODULE_REFRESH';
+
     const CFG_OPCACHE_WITH_PS = 'ARTCM_OPCACHE_WITH_PS';
     const CFG_MEMCACHED_WITH_PS = 'ARTCM_MEMCACHED_WITH_PS';
+
+    private static $refreshes = [];
 
     public function __construct()
     {
         $this->name = 'artcachemanager';
         $this->tab = 'administration';
-        $this->version = '1.0.5';
+        $this->version = '1.1.0';
         $this->author = 'Tecnoacquisti.com';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -48,6 +57,8 @@ class Artcachemanager extends Module
             && $this->registerHook('actionModuleInstallAfter')
             && $this->registerHook('actionModuleUpgradeAfter')
             && $this->registerHook('actionModuleUninstallAfter')
+            && $this->registerHook('actionBeforeUpgradeModule')
+            && Configuration::updateValue(self::CFG_MODULE_REFRESH, 1)
             && Configuration::updateValue(self::CFG_OPCACHE_WITH_PS, 0)
             && Configuration::updateValue(self::CFG_MEMCACHED_WITH_PS, 0);
     }
@@ -55,6 +66,7 @@ class Artcachemanager extends Module
     public function uninstall()
     {
         return parent::uninstall()
+            && Configuration::deleteByName(self::CFG_MODULE_REFRESH)
             && Configuration::deleteByName(self::CFG_OPCACHE_WITH_PS)
             && Configuration::deleteByName(self::CFG_MEMCACHED_WITH_PS);
     }
@@ -85,12 +97,39 @@ class Artcachemanager extends Module
         $this->autoClearAfterModuleLifecycle($params);
     }
 
-    /**
-     * Fired after a module is upgraded.
-     */
+    /** Called after ZIP extraction and before the migration on modern module managers. */
+    public function hookActionBeforeUpgradeModule($params)
+    {
+        $this->refreshUpgrade($params['moduleName'] ?? null);
+    }
+
+    /** Legacy hook fallback for integrations that dispatch it explicitly. */
     public function hookActionModuleUpgradeAfter($params)
     {
-        $this->autoClearAfterModuleLifecycle($params);
+        $name = $params['moduleName'] ?? $params['module_name'] ?? $params['name']
+            ?? $params['module']->name ?? $params['object']->name ?? null;
+        $this->refreshUpgrade($name);
+    }
+
+    /** The hook and Symfony event may both run during one upgrade. */
+    public function refreshUpgrade($name)
+    {
+        if (!ModuleFiles::validName($name) || $name === $this->name || isset(self::$refreshes[$name])) {
+            return;
+        }
+
+        self::$refreshes[$name] = true;
+        try {
+            if (!(int) Configuration::get(self::CFG_MODULE_REFRESH)) {
+                return;
+            }
+            $ok = ModuleFiles::refresh($name);
+        } catch (Throwable $error) {
+            $ok = false;
+        }
+        if (!empty($this->context->employee->id) && isset($this->context->cookie) && PHP_SAPI !== 'cli') {
+            $this->context->cookie->artcm_last_upgrade = $name . '|' . (int) $ok;
+        }
     }
 
     /**
@@ -112,7 +151,7 @@ class Artcachemanager extends Module
 
     private function autoClear()
     {
-        if ((int) Configuration::get(self::CFG_OPCACHE_WITH_PS)) {
+        if (!self::$refreshes && (int) Configuration::get(self::CFG_OPCACHE_WITH_PS)) {
             $this->clearOpcache();
         }
         if ((int) Configuration::get(self::CFG_MEMCACHED_WITH_PS)) {
@@ -151,23 +190,121 @@ class Artcachemanager extends Module
 
     /* Admin configure page */
 
+    /** Only modules already installed and configurable by this employee are selectable. */
+    private function installedVersions(): array
+    {
+        $versions = [];
+        if (empty($this->context->employee->id) || !$this->getPermission('configure')) {
+            return $versions;
+        }
+        foreach (Module::getModulesInstalled() ?: [] as $row) {
+            $id = (int) $row['id_module'];
+            if ($id > 0 && ModuleFiles::validName($row['name']) && Module::getPermissionStatic($id, 'configure')) {
+                $versions[$row['name']] = ModuleFiles::version($row['version']);
+            }
+        }
+        ksort($versions);
+
+        return $versions;
+    }
+
+    private function submittedAction(Request $request, array $post): string
+    {
+        $actions = array_intersect(['artcm_check', 'artcm_refresh', 'artcm_save_config',
+            'artcm_clear_opcache', 'artcm_clear_memcached'], array_keys($post));
+        if (!$actions) {
+            return '';
+        }
+        $token = $post['artcm_token'] ?? null;
+        if ($request->getRealMethod() !== 'POST' || count($actions) !== 1
+            || !is_string($post[reset($actions)])
+            || !is_string($token) || !hash_equals(Tools::getAdminTokenLite('AdminModules'), $token)
+            || empty($this->context->employee->id) || !$this->getPermission('configure')) {
+            return 'invalid';
+        }
+
+        return reset($actions);
+    }
+
+    private function versionMessage(array $values): array
+    {
+        $disk = $values['disk'];
+        if (!$disk || !$values['database']) {
+            return ['warning', $this->l('The file or database version could not be verified. Check the module package.')];
+        }
+        if ($disk !== $values['database']) {
+            return version_compare($disk, $values['database'], '>')
+                ? ['danger', $this->l('The files are newer. Check pending migrations before retrying the native upgrade.')]
+                : ['danger', $this->l('The database is newer or uses a different version label. Verify the files before continuing.')];
+        }
+        if (!$values['runtime']) {
+            return ['warning', $this->l('The runtime version is unavailable. Check whether the module is enabled for this shop.')];
+        }
+        if ($disk !== $values['runtime']) {
+            return ['danger', $this->l('PHP loaded a different version. Refresh this module and check again in a new request.')];
+        }
+        foreach ($values['xml'] as $version) {
+            if ($version !== $disk) {
+                return ['warning', $this->l('The XML metadata is outdated or unreadable. Review the module metadata.')];
+            }
+        }
+
+        return ['success', $this->l('File, runtime and database versions match. This check does not verify database migrations.')];
+    }
+
     public function getContent()
     {
         $messages = [];
-
-        if (Tools::isSubmit('artcm_save_config')) {
-            $this->saveConfig();
-            $messages[] = ['type' => 'success', 'text' => $this->l('Configuration saved.')];
+        $versions = $this->installedVersions();
+        $selected = '';
+        $values = [];
+        $last = explode('|', (string) $this->context->cookie->artcm_last_upgrade);
+        $request = Request::createFromGlobals();
+        $post = $request->request->all();
+        $action = $this->submittedAction($request, $post);
+        if ($action === '' && count($last) === 2 && isset($versions[$last[0]])) {
+            $selected = $last[0];
+            $messages[] = ['type' => 'info', 'text' => $last[1] === '1'
+                ? $this->l('The last upgrade requested a module refresh. Check the selected module versions.')
+                : $this->l('The last automatic refresh was unavailable or incomplete. Check the selected module versions.')];
+            unset($this->context->cookie->artcm_last_upgrade);
         }
 
-        if (Tools::isSubmit('artcm_clear_opcache')) {
+        if ($action === 'artcm_check' || $action === 'artcm_refresh') {
+            $name = $post['artcm_module'] ?? null;
+            if (!ModuleFiles::validName($name) || !isset($versions[$name])) {
+                $action = 'invalid';
+            } else {
+                $selected = $name;
+                if ($action === 'artcm_check') {
+                    $values = ModuleFiles::inspect($name, $versions[$name], (string) $this->context->language->iso_code);
+                    [$type, $text] = $this->versionMessage($values);
+                    $messages[] = ['type' => $type, 'text' => $text];
+                } else {
+                    $ok = ModuleFiles::refresh($name);
+                    $messages[] = $ok
+                        ? ['type' => 'info', 'text' => $this->l('Refresh requested. If the check does not start, click Check versions.')]
+                        : ['type' => 'warning', 'text' => $this->l('Refresh unavailable or incomplete. Check OPcache permissions and linked files.')];
+                }
+            }
+        }
+        if ($action === 'invalid') {
+            $messages[] = ['type' => 'danger', 'text' => $this->l('Invalid request. Reload the page and try again.')];
+        }
+        if ($action === 'artcm_save_config') {
+            $messages[] = $this->saveConfig($post)
+                ? ['type' => 'success', 'text' => $this->l('Configuration saved.')]
+                : ['type' => 'danger', 'text' => $this->l('Could not save all settings. Check the submitted values.')];
+        }
+
+        if ($action === 'artcm_clear_opcache') {
             $ok = $this->clearOpcache();
             $messages[] = $ok
                 ? ['type' => 'success', 'text' => $this->l('OPcache cleared successfully.')]
                 : ['type' => 'danger',  'text' => $this->l('OPcache clear failed or OPcache not available.')];
         }
 
-        if (Tools::isSubmit('artcm_clear_memcached')) {
+        if ($action === 'artcm_clear_memcached') {
             $ok = $this->clearMemcached();
             $messages[] = $ok
                 ? ['type' => 'success', 'text' => $this->l('Memcached cleared successfully.')]
@@ -207,13 +344,14 @@ class Artcachemanager extends Module
         $this->context->controller->addCSS($this->_path . 'views/css/artcachemanager_admin.css');
         $this->context->controller->addJS($this->_path . 'views/js/artcachemanager_admin.js');
 
-        $formAction = AdminController::$currentIndex
-            . '&configure=' . $this->name
-            . '&token=' . Tools::getAdminTokenLite('AdminModules');
-
         $this->context->smarty->assign([
+            'artcm_token' => Tools::getAdminTokenLite('AdminModules'),
+            'artcm_modules' => array_keys($versions),
+            'artcm_selected' => $selected,
+            'artcm_versions' => $values,
+            'artcm_cfg_module_refresh' => (int) Configuration::get(self::CFG_MODULE_REFRESH),
             'artcm_messages' => $messages,
-            'artcm_form_action' => $formAction,
+            'artcm_recheck' => $action === 'artcm_refresh' && !empty($ok),
             'artcm_opcache' => $opcache,
             'artcm_memcached' => $memcached,
             'artcm_cfg_opcache_ps' => (int) Configuration::get(self::CFG_OPCACHE_WITH_PS),
@@ -223,16 +361,25 @@ class Artcachemanager extends Module
         return $this->display(__FILE__, 'views/templates/admin/configure.tpl');
     }
 
-    private function saveConfig()
+    private function saveConfig(array $post): bool
     {
-        Configuration::updateValue(
-            self::CFG_OPCACHE_WITH_PS,
-            (int) (bool) Tools::getValue('artcm_opcache_with_ps')
-        );
-        Configuration::updateValue(
-            self::CFG_MEMCACHED_WITH_PS,
-            (int) (bool) Tools::getValue('artcm_memcached_with_ps')
-        );
+        $fields = [
+            'artcm_module_refresh' => self::CFG_MODULE_REFRESH,
+            'artcm_opcache_with_ps' => self::CFG_OPCACHE_WITH_PS,
+            'artcm_memcached_with_ps' => self::CFG_MEMCACHED_WITH_PS,
+        ];
+        foreach ($fields as $field => $key) {
+            if (isset($post[$field]) && $post[$field] !== '1') {
+                return false;
+            }
+        }
+        foreach ($fields as $field => $key) {
+            if (!Configuration::updateValue($key, (int) isset($post[$field]))) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /* OPcache */
@@ -262,7 +409,10 @@ class Artcachemanager extends Module
         }
 
         $status = @opcache_get_status(false);
-        if ($status === false || empty($status)) {
+        if (!$status && ini_get('opcache.restrict_api')) {
+            return ['available' => false, 'reason' => 'restrict_api', 'restrict_api' => ini_get('opcache.restrict_api')];
+        }
+        if (empty($status['opcache_enabled']) || !isset($status['memory_usage'], $status['opcache_statistics'])) {
             return ['available' => false, 'reason' => 'disabled'];
         }
 
@@ -274,6 +424,7 @@ class Artcachemanager extends Module
 
         return [
             'available' => true,
+            'can_clear' => function_exists('opcache_reset'),
             'enabled' => (bool) $status['opcache_enabled'],
             'memory_total' => $total,
             'memory_used' => (int) $mem['used_memory'],
@@ -302,7 +453,7 @@ class Artcachemanager extends Module
             return false;
         }
 
-        return (bool) opcache_reset();
+        return (bool) @opcache_reset();
     }
 
     /* Memcached */
